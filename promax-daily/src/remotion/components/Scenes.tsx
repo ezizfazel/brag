@@ -65,22 +65,26 @@ export const Hud: React.FC<{ reel: Reel; settings: Settings }> = ({ reel, settin
 };
 
 // ---------------------------------------------------------------- INTRO
-/** one phone per family in today's list (Samsung, each iPhone generation, foldable Duo), varied colours */
-function introLineup(reel: Reel) {
-  const fam = (g: Reel['groups'][number]) => g.brand === 'Samsung' ? 'samsung' : /duo|fold|flip/i.test(g.model) ? 'fold' : (g.model.match(/\d+/)?.[0] ?? g.model);
-  const seen = new Map<string, Reel['groups'][number][]>();
-  for (const g of reel.groups) { const k = fam(g); if (!seen.has(k)) seen.set(k, []); seen.get(k)!.push(g); }
-  const used = new Set<string>();
-  const picks = [...seen.values()].slice(0, 4).map((gs) => {
-    const vs = gs.flatMap((g) => g.variants).map((p) => ({ p, v: resolveVisual(p) })).filter((x) => x.v.hero || x.v.back);
-    const pick = vs.find((x) => !/black/i.test(x.p.color) && !used.has(x.p.color)) ?? vs.find((x) => !used.has(x.p.color)) ?? vs[0];
-    if (pick) used.add(pick.p.color);
+/** a phone from (nearly) every model in today's list, each in a different colour family */
+const FAMILY: [RegExp, string][] = [[/black|graphite|space|night/i, 'black'], [/white|silver|cloud|star|titanium/i, 'light'], [/blue|glacier|sky|ultramarine|teal|mist/i, 'blue'],
+  [/burgundy|red|pink|rose/i, 'red'], [/violet|lavender|purple/i, 'purple'], [/sage|green|pistachio|mint/i, 'green'], [/orange|gold|desert|yellow/i, 'warm']];
+const famOf = (c: string) => FAMILY.find(([r]) => r.test(c))?.[1] ?? c;
+function introLineup(reel: Reel, max = 7) {
+  const byModel = new Map<string, Reel['groups'][number]['variants']>();
+  for (const g of reel.groups) byModel.set(g.model, [...(byModel.get(g.model) ?? []), ...g.variants]);
+  const used = new Map<string, number>();
+  const picks = [...byModel.values()].slice(0, max).map((vs) => {
+    const ok = vs.map((p) => ({ p, v: resolveVisual(p) })).filter((x) => x.v.hero || x.v.back);
+    // least-used colour family first; black only when nothing else is left
+    ok.sort((x, y) => ((used.get(famOf(x.p.color)) ?? 0) - (used.get(famOf(y.p.color)) ?? 0)) || (+(famOf(x.p.color) === 'black') - +(famOf(y.p.color) === 'black')));
+    const pick = ok[0];
+    if (pick) used.set(famOf(pick.p.color), (used.get(famOf(pick.p.color)) ?? 0) + 1);
     return pick?.v;
   }).filter((v): v is NonNullable<typeof v> => !!v);
-  // newest flagship in the middle
-  if (picks.length === 4) return [picks[1], picks[0], picks[2], picks[3]];
-  if (picks.length === 3) return [picks[1], picks[0], picks[2]];
-  return picks;
+  // first model of the list in the middle, the rest alternating right / left
+  const out: typeof picks = [];
+  picks.forEach((v, i) => (i % 2 ? out.push(v) : out.unshift(v)));
+  return picks.length % 2 ? out : out.reverse();
 }
 
 export const Intro: React.FC<{ reel: Reel; settings: Settings }> = ({ reel, settings }) => {
@@ -107,10 +111,11 @@ export const Intro: React.FC<{ reel: Reel; settings: Settings }> = ({ reel, sett
         <div style={{ marginTop: 14, fontFamily: FA, fontWeight: 500, fontSize: 30, color: C.muted }}>{d.long.replace(/[۰-۹]+/g, (m) => String(+m.replace(/[۰-۹]/g, (x) => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(x)))))}</div>
       </div>
       {firsts.map((v, i) => {
-        const k = interpolate(f, [18 + i * 5, 40 + i * 5], [0, 1], { ...clamp, easing: out });
-        const n = firsts.length, step = n > 3 ? 230 : 300;
-        const x = (i - (n - 1) / 2) * step, r = (i - (n - 1) / 2) * (n > 3 ? 9 : 12);
-        return <Img key={i} src={staticFile((v.hero || v.back)!)} style={{ position: 'absolute', left: 540 - 170 + x, top: 1120 + (1 - k) * 260 + Math.abs(x) * 0.12, height: 400, width: 340, objectFit: 'contain', opacity: k,
+        const k = interpolate(f, [18 + Math.abs(i - (firsts.length - 1) / 2) * 4, 40 + Math.abs(i - (firsts.length - 1) / 2) * 4], [0, 1], { ...clamp, easing: out });
+        const n = firsts.length, step = n > 4 ? Math.min(160, 780 / (n - 1)) : n > 3 ? 230 : 300;
+        const c = i - (n - 1) / 2, x = c * step, r = c * (n > 4 ? 6 : n > 3 ? 9 : 12);
+        const H = n > 4 ? 360 - Math.abs(c) * 18 : 400, W = H * 0.85;
+        return <Img key={i} src={staticFile((v.hero || v.back)!)} style={{ position: 'absolute', left: 540 - W / 2 + x, top: 1120 + (400 - H) * 0.5 + (1 - k) * 260 + Math.abs(x) * 0.1, height: H, width: W, objectFit: 'contain', opacity: k,
           transform: `rotate(${r}deg)`, filter: 'drop-shadow(0 30px 30px rgba(6,20,38,.18))', zIndex: 10 - Math.round(Math.abs(i - (firsts.length - 1) / 2) * 2) }} />;
       })}
     </AbsoluteFill>

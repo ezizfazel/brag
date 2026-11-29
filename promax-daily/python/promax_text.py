@@ -24,12 +24,12 @@ MODELS = {m['name'].lower(): m for m in CAT['models']}
 EMOJI = {
     '🤍': ['Star White', 'Cloud White', 'White Titanium', 'Silver', 'White'], '⚪': ['Silver', 'Star White', 'Cloud White', 'White Titanium', 'White', 'Silver Shadow'],
     '🖤': ['Black', 'Space Black', 'Black Titanium', 'Graphite'], '⚫': ['Black', 'Space Black', 'Black Titanium', 'Graphite'],
-    '🩵': ['Glacier', 'Sky Blue', 'Mist Blue', 'Teal'], '💙': ['Night Sky', 'Deep Blue', 'Sky Blue', 'Ultramarine', 'Blueberry'], '🔵': ['Deep Blue', 'Night Sky', 'Blueberry', 'Ultramarine'],
+    '🩵': ['Glacier', 'Sky Blue', 'Mist Blue', 'Teal'], '💙': ['Night Sky', 'Deep Blue', 'Sky Blue', 'Ultramarine', 'Blueberry'], '🔵': ['Deep Blue', 'Night Sky', 'Blueberry', 'Ultramarine', 'Sky Blue'], '🟣': ['Cobalt Violet', 'Lavender'],
     '🍒': ['Burgundy'], '❤': ['Burgundy'], '🏀': ['Cosmic Orange'], '🧡': ['Cosmic Orange'], '🟠': ['Cosmic Orange'],
     '💜': ['Cobalt Violet', 'Lavender'], '🩷': ['Pink', 'Soft Pink', 'Pink Gold'], '💗': ['Pink', 'Soft Pink', 'Pink Gold'],
     '💚': ['Sage', 'Teal', 'Pistachio'], '💛': ['Light Gold', 'Desert Titanium', 'Pink Gold'], '🤎': ['Desert Titanium', 'Natural Titanium'], '🩶': ['Silver Shadow', 'Natural Titanium', 'Silver', 'Graphite'],
 }
-PART = {'zaa': 'ZA/A', 'za': 'ZA/A', 'ch': 'CH/A', 'll': 'LL/A', 'j': 'J/A', 'hn': 'HN/A', 'kh': 'KH/A', 'aa': 'AA/A', 'ae': 'AE/A', 'b': 'B/A', 'x': 'X/A', 'vc': 'VC/A'}
+PART = {'hna': 'HN/A', 'lla': 'LL/A', 'kha': 'KH/A', 'zaa': 'ZA/A', 'za': 'ZA/A', 'ch': 'CH/A', 'll': 'LL/A', 'j': 'J/A', 'hn': 'HN/A', 'kh': 'KH/A', 'aa': 'AA/A', 'ae': 'AE/A', 'b': 'B/A', 'x': 'X/A', 'vc': 'VC/A'}
 COND = {'act': 'اکتیو', 'active': 'اکتیو', 'not': 'نات اکتیو', 'nat': 'نات اکتیو', 'notactive': 'نات اکتیو'}
 FA = str.maketrans('۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩', '01234567890123456789')
 
@@ -104,7 +104,8 @@ def header_info(text):
     st = next((storage(x) for x in toks if storage(x)), None)
     part = next((PART[x.lower()] for x in toks if x.lower() in PART), '')
     esim = any(x.lower() == 'esim' for x in toks)
-    rest = ' '.join(x for x in toks if not storage(x) and x.lower() not in PART and x.lower() not in ('esim', 'nat', 'not', 'act', 'active', '-', '—'))
+    if esim and re.search(r'\+\s*1\s*sim|dual', text, re.I): esim = 'eSIM + 1 SIM'
+    rest = ' '.join(x for x in toks if not storage(x) and x.lower() not in PART and x.lower() not in ('esim', 'nat', 'not', 'act', 'active', '-', '—', '+', 'sim', 'dual', 'physical') and not re.fullmatch(r'\d', x))
     model = model_name(rest) if rest.strip() else None
     return {'storage': st, 'part': part, 'cond': cond_of(text), 'esim': esim, 'model': model, 'rest': rest}
 
@@ -192,7 +193,7 @@ def write_excel(rows, out, date=None):
         base = re.sub(r'[^A-Z0-9]+', '-', f"{r['model'].replace('iPhone ', '').replace('Galaxy ', '')}-{r['storage']}-{r['part'][:2]}-{r['color']}-{'A' if r['cond'] == 'اکتیو' else 'N'}".upper()).strip('-')
         pid = base if base not in seen else f'{base}-{seen[base] + 1}'
         seen[base] = seen.get(base, 0) + 1
-        cond = r['cond'] + (' · eSIM' if r['esim'] else '')
+        cond = r['cond'] + (f" · {r['esim'] if isinstance(r['esim'], str) else 'eSIM'}" if r['esim'] else '')
         ws.append([pid, r['brand'], r['series'], r['model'], r['storage'], r['color'], r['part'], r['price'], '', '', '', 'yes', (i + 1) * 10, r['hex'], cond.strip(' ·'), f"from text line {r['line']}: {r['raw']}"])
     st = wb['Settings']
     for row in st.iter_rows(min_row=2):

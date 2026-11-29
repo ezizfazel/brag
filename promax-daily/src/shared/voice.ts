@@ -12,13 +12,16 @@ const FA_COLOR: Record<string, string> = {
   Black: 'مشکی', White: 'سفید', Silver: 'سیلور', Burgundy: 'برگاندی', Glacier: 'گلیشر', 'Deep Blue': 'دیپ بلو', 'Cosmic Orange': 'نارنجی',
   'Night Sky': 'نایت اسکای', 'Star White': 'سفید', Lavender: 'یاسی', Sage: 'سبز', 'Mist Blue': 'آبی', 'Cobalt Violet': 'بنفش', 'Sky Blue': 'آبی', 'Pink Gold': 'صورتی', 'Silver Shadow': 'نقره‌ای',
 };
-/** 485500 (thousand Toman) → "۴۸۵ و نیم میلیون" style; keeps exact value, spoken in millions */
+/** 662500 (thousand Toman) → "۶۶۲ و نیم میلیون"; 282300 → "۲۸۲ میلیون و ۳۰۰ هزار" — exact, spoken naturally */
 function millions(price: number, s: Settings) {
-  const t = price * multiplier(s);
-  const m = t / 1_000_000;
-  const txt = Number.isInteger(m) ? String(m) : m.toFixed(1).replace(/\.0$/, '');
-  return toFa(txt).replace('.', '٫') + ' میلیون';
+  const t = Math.round(price * multiplier(s));
+  const m = Math.floor(t / 1_000_000), k = Math.round((t % 1_000_000) / 1000);
+  if (!k) return toFa(String(m)) + ' میلیون';
+  if (k === 500) return toFa(String(m)) + ' و نیم میلیون';
+  return `${toFa(String(m))} میلیون و ${toFa(String(k))} هزار`;
 }
+/** lower bound of a range: drop "میلیون" when the upper bound says it */
+const bare = (x: string) => x.endsWith(' میلیون') ? x.slice(0, -' میلیون'.length) : x;
 
 export type Segment = { id: string; text: string; scene: 'intro' | 'model' | 'outro'; groups?: [number, number] };
 
@@ -36,7 +39,7 @@ export function modelLine(gs: Group[], s: Settings, first: boolean): string {
   const lo = prices[0], hi = prices[prices.length - 1];
   const unit = first ? ' تومان' : '';
   const body = vs.length === 1 ? `${FA_COLOR[vs[0].color] ?? vs[0].color}، ${millions(lo, s)}${unit}`
-    : lo === hi ? `${millions(lo, s)}${unit}` : `از ${millions(lo, s).replace(' میلیون', '')} تا ${millions(hi, s)}${unit}`;
+    : lo === hi ? `${millions(lo, s)}${unit}` : `از ${bare(millions(lo, s))} تا ${millions(hi, s)}${unit}`;
   return `${faModel(gs[0].model)}، ${body}.`;
 }
 
